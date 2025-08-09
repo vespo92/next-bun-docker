@@ -1,5 +1,11 @@
 # next-bun-docker
 
+[![npm version](https://badge.fury.io/js/next-bun-docker.svg)](https://www.npmjs.com/package/next-bun-docker)
+[![CI](https://github.com/vespo92/next-bun-docker/actions/workflows/ci.yml/badge.svg)](https://github.com/vespo92/next-bun-docker/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![npm downloads](https://img.shields.io/npm/dm/next-bun-docker.svg)](https://www.npmjs.com/package/next-bun-docker)
+[![GitHub issues](https://img.shields.io/github/issues/vespo92/next-bun-docker)](https://github.com/vespo92/next-bun-docker/issues)
+
 Fix Next.js build issues when using Bun in Docker containers. This plugin resolves webpack configuration problems that occur when Bun spawns Node.js for webpack compilation in containerized environments.
 
 ## The Problem

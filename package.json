@@ -14,7 +14,8 @@
     "build:types": "tsc --emitDeclarationOnly",
     "build:all": "bun run build && bun run build:types",
     "prepublishOnly": "bun run build:all",
-    "test": "echo \"No tests yet\""
+    "test": "bun test",
+    "test:watch": "bun test --watch"
   },
   "keywords": [
     "nextjs",
@@ -31,7 +32,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/vespo92/next-bun-docker"
+    "url": "git+https://github.com/vespo92/next-bun-docker.git"
   },
   "bugs": {
     "url": "https://github.com/vespo92/next-bun-docker/issues"
