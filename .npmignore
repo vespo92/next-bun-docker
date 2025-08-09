@@ -1,0 +1,38 @@
+# Source files
+src/
+*.ts
+!*.d.ts
+
+# Config files
+tsconfig.json
+.gitignore
+.npmignore
+
+# Development files
+*.test.*
+*.spec.*
+__tests__/
+coverage/
+.nyc_output/
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Build artifacts
+*.tsbuildinfo
+*.log
+
+# Git
+.git/
+.github/
+
+# Package manager files
+yarn.lock
+package-lock.json
+pnpm-lock.yaml
+bun.lockb
