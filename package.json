@@ -1,6 +1,6 @@
 {
   "name": "next-bun-docker",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Next.js plugin to fix Bun + Docker build issues with webpack and TypeScript path aliases",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

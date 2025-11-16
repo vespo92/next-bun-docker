@@ -18,7 +18,12 @@ When building Next.js applications with Bun inside Docker containers, you may en
 
 ## The Solution
 
-This plugin automatically detects Bun+Docker environments and applies the necessary webpack fixes to ensure successful builds.
+This plugin intelligently detects Bun+Docker environments and applies targeted webpack fixes to ensure successful builds. It now features:
+- ✅ Automatic tsconfig.json path alias detection
+- ✅ Support for both `src/` and root-level project structures
+- ✅ Selective fix application for fine-grained control
+- ✅ Separate Bun and Docker environment detection
+- ✅ On-premise deployment optimizations
 
 ## Installation
 
@@ -56,12 +61,48 @@ module.exports = withBunDocker(
     // your existing Next.js config
   },
   {
-    // plugin options
-    debug: true, // Enable debug logging
+    // Enable debug logging to see what's happening
+    debug: true,
+
+    // Auto-detect aliases from tsconfig.json (default: true)
+    autoDetectAliases: true,
+
+    // Add custom path aliases (highest priority)
     aliases: {
-      // Add custom path aliases
       '@custom': './src/custom',
     },
+
+    // Selectively apply fixes
+    applyFixes: {
+      symlinks: true,   // Disable symlinks (Docker-specific)
+      aliases: true,    // Configure path aliases
+      fallbacks: true,  // Add Node.js fallbacks
+    },
+  }
+);
+```
+
+### On-Premise Deployments
+
+For on-premise deployments without Docker:
+
+```js
+// next.config.js
+const { withBunDocker } = require('next-bun-docker');
+
+module.exports = withBunDocker(
+  {
+    // your config
+  },
+  {
+    // Only apply alias fixes, skip Docker-specific symlink fixes
+    applyFixes: {
+      symlinks: false,
+      aliases: true,
+      fallbacks: true,
+    },
+    // Force apply even without Docker detection
+    force: true,
   }
 );
 ```
@@ -99,59 +140,148 @@ CMD ["bun", "run", "start"]
 
 ## How It Works
 
-The plugin:
-1. Detects when running in a Bun+Docker environment
-2. Disables webpack's symlink resolution (`symlinks: false`)
-3. Explicitly configures TypeScript path aliases
-4. Optimizes module resolution for containerized environments
+The plugin intelligently:
+1. **Detects environment** - Separately checks for Bun runtime AND Docker container
+2. **Auto-detects path aliases** - Reads your `tsconfig.json` to extract path mappings
+3. **Adapts to project structure** - Works with both `src/` and root-level layouts
+4. **Applies selective fixes**:
+   - Disables webpack symlink resolution (Docker-specific)
+   - Configures TypeScript path aliases (Bun+webpack issue)
+   - Adds Node.js built-in fallbacks for client bundles
+5. **Only activates when needed** - By default, requires both Bun AND Docker (override with `force`)
 
 ## Configuration Options
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `aliases` | `object` | `{}` | Additional path aliases to add to webpack config |
-| `debug` | `boolean` | `false` | Enable debug logging to see what changes are applied |
-| `detectBun` | `function` | Auto-detect | Custom function to determine if in Bun environment |
+| `aliases` | `object` | `{}` | Additional path aliases (highest priority) |
+| `debug` | `boolean` | `false` | Enable debug logging to see what's applied |
+| `detectBun` | `function` | Auto-detect | Custom function for Bun runtime detection |
+| `detectDocker` | `function` | Auto-detect | Custom function for Docker container detection |
+| `autoDetectAliases` | `boolean` | `true` | Auto-read path aliases from tsconfig.json |
+| `force` | `boolean` | `false` | Force apply fixes even without environment detection |
+| `applyFixes` | `object` | All enabled | Selectively enable/disable specific fixes |
+| `applyFixes.symlinks` | `boolean` | `true` | Disable symlink resolution |
+| `applyFixes.aliases` | `boolean` | `true` | Configure path aliases |
+| `applyFixes.fallbacks` | `boolean` | `true` | Add Node.js built-in fallbacks |
 
-## Default Path Aliases
+## Path Alias Resolution Priority
 
-The plugin automatically configures these common Next.js path aliases:
+The plugin uses a smart priority system for path aliases:
+
+1. **Your `tsconfig.json`** (auto-detected by default)
+2. **Your custom aliases** (highest priority, overrides everything)
+3. **Fallback defaults** (only if not in tsconfig.json)
+
+### Fallback Aliases
+
+If `tsconfig.json` is not found or doesn't define aliases, these defaults are used:
+
+**For `src/` structure:**
 - `@` → `src/`
 - `@/components` → `src/components/`
-- `@/lib` → `src/lib/`
-- `@/utils` → `src/utils/`
-- `@/styles` → `src/styles/`
-- `@/types` → `src/types/`
-- `@/hooks` → `src/hooks/`
-- `@/app` → `src/app/`
-- `@/pages` → `src/pages/`
+- `@/lib`, `@/utils`, `@/styles`, `@/types`, `@/hooks`, `@/app`, `@/pages` (all under `src/`)
+
+**For root-level structure:**
+- `@` → `./`
+- `@/components` → `./components/`
+- `@/lib`, `@/utils`, etc. (all at root level)
+
+The plugin automatically detects your project structure!
 
 ## Environment Detection
 
-The plugin detects Bun+Docker environments by checking:
-- `DOCKER_BUILD=true` environment variable
+### Docker Detection
+The plugin detects Docker containers by checking:
+- `DOCKER_BUILD=true` or `DOCKERIZED=true` environment variables
+- `/.dockerenv` file presence
+- `/proc/self/cgroup` containing 'docker' or 'containerd'
+
+### Bun Runtime Detection
+The plugin detects Bun by checking:
 - `BUN_RUNTIME=true` environment variable
 - Process argv containing 'bun'
 - `process.versions.bun` presence
+- `globalThis.Bun` availability
+
+**Note:** By default, fixes are only applied when BOTH Bun AND Docker are detected. Use `force: true` to override.
 
 ## Troubleshooting
 
 ### Build still failing?
 
-1. Ensure you're using the latest version of Bun
-2. Set `DOCKER_BUILD=true` in your Dockerfile
-3. Enable debug mode to see what's happening:
+1. **Enable debug mode** to see exactly what's happening:
    ```js
    withBunDocker(config, { debug: true })
    ```
 
-### Custom detection needed?
+2. **Check environment detection**:
+   - For Docker: Set `DOCKER_BUILD=true` in your Dockerfile
+   - For Bun: Ensure you're running with `bun run build`
+
+3. **Verify tsconfig.json paths**:
+   - The plugin auto-reads your tsconfig.json
+   - Check that `compilerOptions.paths` is correctly configured
+   - Enable debug to see detected aliases
+
+4. **Try forcing fixes**:
+   ```js
+   withBunDocker(config, { force: true, debug: true })
+   ```
+
+### On-Premise Without Docker?
+
+If you're running Bun on bare metal (no Docker):
 
 ```js
 withBunDocker(config, {
-  detectBun: () => {
-    // Your custom detection logic
-    return process.env.MY_CUSTOM_ENV === 'true';
+  force: true,              // Force apply fixes
+  applyFixes: {
+    symlinks: false,        // Skip Docker-specific fix
+    aliases: true,          // Keep alias resolution
+    fallbacks: true,        // Keep fallbacks
+  }
+})
+```
+
+### Selective Fixes
+
+Apply only specific fixes:
+
+```js
+// Only fix path aliases, nothing else
+withBunDocker(config, {
+  force: true,
+  applyFixes: {
+    symlinks: false,
+    aliases: true,
+    fallbacks: false,
+  }
+})
+```
+
+### Custom Detection
+
+Override environment detection:
+
+```js
+withBunDocker(config, {
+  detectDocker: () => process.env.MY_DOCKER_FLAG === 'true',
+  detectBun: () => process.env.USE_BUN === 'true',
+})
+```
+
+### tsconfig.json Not Detected?
+
+If your tsconfig.json is in a non-standard location:
+
+```js
+withBunDocker(config, {
+  autoDetectAliases: false,  // Disable auto-detection
+  aliases: {
+    // Manually specify your aliases
+    '@': './src',
+    '@/components': './src/components',
   }
 })
 ```
@@ -159,11 +289,51 @@ withBunDocker(config, {
 ## Why This Exists
 
 Next.js's webpack configuration makes assumptions about module resolution that break when:
-- Bun spawns Node.js for webpack compilation
-- Docker's filesystem layer affects symlink resolution
-- TypeScript path aliases need explicit resolution in hybrid environments
+- Bun spawns Node.js for webpack compilation (path alias resolution)
+- Docker's filesystem layer affects symlink resolution (symlink issues)
+- TypeScript path aliases need explicit webpack configuration in hybrid environments
 
-This plugin bridges that gap until official support lands in Next.js core.
+### When Do You Need This?
+
+**YES, you need this if:**
+- ✅ Running Bun + Next.js in Docker containers
+- ✅ Deploying containerized apps on-premise
+- ✅ Experiencing webpack path alias errors with Bun
+- ✅ Getting "Module not found" errors in Docker builds
+
+**NO, you probably don't need this if:**
+- ❌ Using Next.js with Node.js (not Bun)
+- ❌ Running Bun directly without Docker AND no path alias issues
+- ❌ Using Next.js 13+ with Turbopack exclusively (bypasses webpack)
+
+### On-Premise Deployment Scenarios
+
+**Scenario 1: Containerized On-Premise**
+```js
+// Standard setup - auto-detects Docker + Bun
+withBunDocker(config)
+```
+
+**Scenario 2: Bare Metal On-Premise**
+```js
+// Force apply only needed fixes
+withBunDocker(config, {
+  force: true,
+  applyFixes: {
+    symlinks: false,  // Not needed without Docker
+    aliases: true,    // Needed for Bun + webpack
+  }
+})
+```
+
+**Scenario 3: Mixed Environment**
+```js
+// Custom detection for your infrastructure
+withBunDocker(config, {
+  detectDocker: () => process.env.DEPLOYMENT_TYPE === 'container',
+  detectBun: () => true,
+})
+```
 
 ## Development
 
