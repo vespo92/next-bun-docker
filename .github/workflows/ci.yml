@@ -12,48 +12,41 @@ jobs:
     strategy:
       matrix:
         node-version: [18.x, 20.x]
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v1
         with:
           bun-version: latest
-      
+
       - name: Install dependencies
         run: bun install
-      
+
       - name: Build package
         run: bun run build:all
-      
+
+      - name: Type check
+        run: bun run typecheck
+
+      - name: Lint check
+        run: bun run lint
+
       - name: Run tests
         run: bun test
-        continue-on-error: true # Tests not implemented yet
-      
-      - name: Check types
-        run: bun run build:types
-      
-      - name: Lint check
-        run: |
-          if [ -f "eslint.config.js" ]; then
-            bun run lint
-          else
-            echo "No lint config found, skipping"
-          fi
-        continue-on-error: true
 
   docker-test:
     runs-on: ubuntu-latest
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v1
         with:
           bun-version: latest
-      
+
       - name: Build test Docker image
         run: |
           cat > Dockerfile.test << 'EOF'
@@ -66,6 +59,6 @@ jobs:
           CMD ["bun", "test"]
           EOF
           docker build -f Dockerfile.test -t next-bun-docker-test .
-      
+
       - name: Run Docker tests
-        run: docker run --rm next-bun-docker-test || true
+        run: docker run --rm next-bun-docker-test
